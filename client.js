@@ -90,6 +90,16 @@ window.__ModuleLoader__.load({
       statusUnclosed: '上一代未关闭',
       probeFailRequest: '测试请求失败：{message}',
       noteRestartDisabled: '该服务器已停用，先启用再重启。',
+      missingCredential: '缺少凭据：{names}',
+      fillCredential: '填入凭据',
+      credTitle: '填入凭据 {name}',
+      credValue: '凭据值',
+      credValueHint: '粘贴令牌后保存，值会写进凭据库；界面不会回显已保存的值。',
+      credValueRequired: '请填写凭据值。',
+      credSaved: '凭据已保存：{name}',
+      credSaveFailed: '凭据保存失败：{message}',
+      credConfigured: '已配置',
+      credRestarting: '已用新凭据重启 {name}',
       discardHint: '再按一次 Esc 放弃未保存的更改。',
       formAddTitle: '添加 MCP 服务器',
       formEditTitle: '编辑 {name}',
@@ -188,6 +198,16 @@ window.__ModuleLoader__.load({
       statusUnclosed: 'Previous generation still open',
       probeFailRequest: 'The probe request failed: {message}',
       noteRestartDisabled: 'This server is disabled; enable it before restarting.',
+      missingCredential: 'Missing credential: {names}',
+      fillCredential: 'Fill in credential',
+      credTitle: 'Fill in the credential {name}',
+      credValue: 'Credential value',
+      credValueHint: 'Paste the token and save; it is written to the credential store and never shown back here.',
+      credValueRequired: 'A credential value is required.',
+      credSaved: 'Credential saved: {name}',
+      credSaveFailed: 'Could not save the credential: {message}',
+      credConfigured: 'Configured',
+      credRestarting: 'Restarted {name} with the new credential',
       discardHint: 'Press Escape again to discard the unsaved changes.',
       formAddTitle: 'Add an MCP server',
       formEditTitle: 'Edit {name}',
@@ -616,6 +636,18 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
 .mc-switchRow { display: flex; align-items: center; gap: 8px; }
 .mc-switchRow span { color: var(--dsw-alias-label-secondary); font-size: 13px; }
 
+.mc-dialogNarrow { width: min(440px, 100%); }
+.mc-credWarn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.mc-credWarn span { flex: 1; min-width: 0; }
 .mc-notice {
   display: flex;
   align-items: flex-start;
@@ -735,6 +767,32 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
       if (entry.transport === 'streamable-http') return entry.url || ''
       const args = Array.isArray(entry.args) ? entry.args : []
       return [entry.command || '', ...args].join(' ').trim()
+    }
+
+    /**
+     * Every `${credential:NAME}` reference one entry carries, in field order.
+     * The console uses it to ask the credential store which of them are still
+     * missing, so a server waiting for a credential can be fixed in place.
+     * @param entry - one server entry from the manager's configuration.
+     * @returns the distinct reference names, in the order they appear.
+     */
+    function credentialRefsOf(entry) {
+      const found = []
+      const scan = (value) => {
+        if (typeof value !== 'string') return
+        for (const match of value.matchAll(/\$\{credential:([A-Za-z0-9_.-]+)\}/g)) {
+          if (!found.includes(match[1])) found.push(match[1])
+        }
+      }
+      if (!entry) return found
+      scan(entry.command)
+      scan(entry.url)
+      scan(entry.cwd)
+      if (Array.isArray(entry.args)) entry.args.forEach(scan)
+      for (const map of [entry.env, entry.headers]) {
+        if (map !== null && typeof map === 'object') Object.values(map).forEach(scan)
+      }
+      return found
     }
 
     /** The message of anything thrown or answered as a failure. */
@@ -1213,6 +1271,102 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
       )
     }
 
+    /**
+     * The missing-credential dialog: one masked field over the same sheet the
+     * edit form uses, so a server parked in `waiting-credentials` can be fixed
+     * without leaving the plugin or hand-editing a file.
+     */
+    function CredentialForm({ draft, t, onChange, onSubmit, onCancel }) {
+      const inputRef = useRef(null)
+      const dialogRef = useRef(null)
+      const openerRef = useRef(null)
+      useEffect(() => {
+        openerRef.current = document.activeElement
+        if (inputRef.current !== null) inputRef.current.focus()
+        return () => {
+          const opener = openerRef.current
+          if (opener !== null && opener !== undefined && typeof opener.focus === 'function') opener.focus()
+        }
+      }, [])
+      const submit = (event) => {
+        if (event) event.preventDefault()
+        if (!draft.saving) onSubmit()
+      }
+      const onKeyDown = (event) => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        onCancel()
+      }
+      return h(
+        'div',
+        {
+          className: 'mc-overlay',
+          onMouseDown: (event) => { if (event.target === event.currentTarget) onCancel() },
+        },
+        h(
+          'form',
+          {
+            className: 'mc-dialog mc-dialogNarrow',
+            ref: dialogRef,
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': 'mcp-console-credential-title',
+            onSubmit: submit,
+            onKeyDown,
+          },
+          h(
+            'div',
+            { className: 'mc-dialogHead' },
+            h('h2', { className: 'mc-dialogTitle', id: 'mcp-console-credential-title' }, t('credTitle', { name: draft.ref })),
+            h('button', {
+              type: 'button',
+              className: 'mc-btn mc-btn-sm mc-btn-icon mc-btn-outline',
+              'aria-label': t('cancel'),
+              title: t('cancel'),
+              onClick: onCancel,
+            }, '✕'),
+          ),
+          h(
+            'div',
+            { className: 'mc-dialogBody' },
+            h(
+              'div',
+              { className: 'mc-field' },
+              h('label', { className: 'mc-label', htmlFor: 'mcp-console-credential-value' }, t('credValue')),
+              h('input', {
+                id: 'mcp-console-credential-value',
+                ref: inputRef,
+                type: 'password',
+                className: 'mc-input',
+                value: draft.value,
+                spellCheck: false,
+                autoComplete: 'off',
+                onChange: (event) => onChange({ ...draft, value: event.target.value, error: null }),
+              }),
+              h('p', { className: 'mc-hint' }, t('credValueHint')),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'mc-dialogFoot' },
+            draft.error !== null
+              ? h('p', { className: 'mc-formError', role: 'alert' }, formatError(draft.error, t))
+              : null,
+            h(
+              'div',
+              { className: 'mc-dialogActions' },
+              h('button', { type: 'button', className: 'mc-btn', onClick: onCancel }, t('cancel')),
+              h(
+                'button',
+                { type: 'submit', className: 'mc-btn mc-btn-primary', disabled: draft.saving },
+                draft.saving ? t('saving') : t('save'),
+              ),
+            ),
+          ),
+        ),
+      )
+    }
+
     // ── tab ─────────────────────────────────────────────────────────────────
 
     /** The MCP management tab. */
@@ -1234,6 +1388,9 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
       const [probes, setProbes] = useState({})
       const [busy, setBusy] = useState({})
       const [armed, setArmed] = useState(null)
+      const [credentials, setCredentials] = useState({})
+      const [credentialDraft, setCredentialDraft] = useState(null)
+      const [credentialEpoch, setCredentialEpoch] = useState(0)
       const [refreshing, setRefreshing] = useState(false)
       const [query, setQuery] = useState('')
       const [draft, setDraft] = useState(null)
@@ -1317,6 +1474,37 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
       const namespaceView = useMemo(() => pickNamespace(describe.view), [describe.view])
       const entries = useMemo(() => entriesOf(namespaceView), [namespaceView])
       const writable = describe.view !== null && describe.view.writable === true
+
+      // Every credential reference the configured entries carry, so the console
+      // can tell which of them have no stored value yet.
+      const credentialRefs = useMemo(() => {
+        const names = []
+        for (const name of Object.keys(entries || {})) {
+          for (const ref of credentialRefsOf(entries[name])) if (!names.includes(ref)) names.push(ref)
+        }
+        return names
+      }, [entries])
+      const credentialSignature = credentialRefs.join('|')
+
+      const loadCredentials = useCallback(async () => {
+        const refs = credentialSignature === '' ? [] : credentialSignature.split('|')
+        if (refs.length === 0) {
+          setCredentials({})
+          return
+        }
+        try {
+          const answer = await api.describeCredentials(refs)
+          if (!answer || answer.ok !== true) return
+          setCredentials(answer.value !== null && typeof answer.value === 'object' ? answer.value : {})
+        } catch (_ignored) {
+          // No credentials Remote in this profile: the row then reports only the
+          // manager's own waiting-credentials state.
+        }
+      }, [api, credentialSignature])
+
+      useEffect(() => {
+        void loadCredentials()
+      }, [loadCredentials, credentialEpoch])
 
       const rows = useMemo(() => {
         const statuses = new Map((servers || []).map(item => [item.name, item]))
@@ -1492,6 +1680,42 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
         }
       }
 
+      const openCredential = (ref) => setCredentialDraft({ ref, value: '', saving: false, error: null })
+
+      const saveCredential = async () => {
+        if (credentialDraft === null) return
+        const value = credentialDraft.value.trim()
+        if (value === '') {
+          setCredentialDraft({ ...credentialDraft, error: { key: 'credValueRequired' } })
+          return
+        }
+        const ref = credentialDraft.ref
+        setCredentialDraft({ ...credentialDraft, saving: true, error: null })
+        try {
+          const answer = await api.setCredential(ref, value)
+          if (!answer || answer.ok !== true) {
+            throw new Error(answer && answer.error ? answer.error.message : messageOf('credential rejected'))
+          }
+          setCredentialDraft(null)
+          setCredentialEpoch(epoch => epoch + 1)
+          // A server parked in waiting-credentials retries on its own when the
+          // manager sees the update; restarting the affected ones is immediate
+          // and only touches entries that are not running anyway.
+          const affected = rows.filter(row =>
+            row.live !== undefined
+            && (row.live.state === 'waiting-credentials' || row.live.state === 'failed')
+            && credentialRefsOf(row.entry).includes(ref))
+          if (affected.length === 0) {
+            announce('ok', 'credSaved', { name: ref })
+          } else {
+            for (const row of affected) void api.restart(row.name).catch(() => {})
+            announce('ok', 'credRestarting', { name: affected.map(row => row.name).join(', ') })
+          }
+        } catch (error) {
+          setCredentialDraft({ ...credentialDraft, saving: false, error: { raw: messageOf(error) } })
+        }
+      }
+
       const submitDraft = async () => {
         if (draft === null) return
         const name = draft.name.trim()
@@ -1580,6 +1804,15 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
         const switchable = row.registered === false && writable && row.configured
         const editable = row.registered === false && writable && row.configured
         const restartable = row.entry.enabled !== false
+        const refs = credentialRefsOf(row.entry)
+        const waitingCredentials = row.live !== undefined && row.live.state === 'waiting-credentials'
+        // A reference is missing when the store says it is unconfigured, or when
+        // the manager itself is parked waiting for one we could not ask about.
+        const missing = refs.filter((ref) => {
+          const info = credentials[ref]
+          if (info !== undefined) return info.configured !== true
+          return waitingCredentials
+        })
         const badge = row.retained
           ? t('statusRetained')
           : row.registered
@@ -1618,6 +1851,20 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
               'p',
               { className: 'mc-notice', 'data-tone': probe.status === 'ok' ? 'ok' : probe.status === 'error' ? 'error' : 'idle', role: 'status' },
               probe.key !== undefined ? t(probe.key, probe.params) : '',
+            ),
+            missing.length === 0 ? null : h(
+              'div',
+              { className: 'mc-credWarn', role: 'status' },
+              h('span', null, t('missingCredential', { names: missing.join(', ') })),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mc-btn mc-btn-sm mc-btn-outline',
+                  onClick: () => openCredential(missing[0]),
+                },
+                t('fillCredential'),
+              ),
             ),
           ),
           h(
@@ -1860,6 +2107,17 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
           onCancel: () => setDraft(null),
         })
 
+      // A missing credential is filled in the same place, from the same sheet.
+      const credentialDialog = credentialDraft === null
+        ? null
+        : h(CredentialForm, {
+          draft: credentialDraft,
+          t,
+          onChange: setCredentialDraft,
+          onSubmit: () => { void saveCredential() },
+          onCancel: () => setCredentialDraft(null),
+        })
+
       // The same console serves two entry points: the Plugins page tab gets the
       // content in the page's own scroll container, while the sidebar panel owns
       // the whole central column and therefore draws the page frame itself.
@@ -1885,7 +2143,11 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
         )
         : content
 
-      return dialog === null ? rendered : h(React.Fragment, null, rendered, dialog)
+      return dialog === null
+        ? credentialDialog === null ? rendered : h(React.Fragment, null, rendered, credentialDialog)
+        : credentialDialog === null
+          ? h(React.Fragment, null, rendered, dialog)
+          : h(React.Fragment, null, rendered, dialog, credentialDialog)
     }
 
     // ── plugin ──────────────────────────────────────────────────────────────
@@ -1902,9 +2164,16 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
         if (service === undefined || service === null) throw new Error('settings Remote is unavailable')
         return service
       }
+      const credentialService = () => {
+        const service = ctx.remote.credentials
+        if (service === undefined || service === null) throw new Error('credentials Remote is unavailable')
+        return service
+      }
       return {
         describe: () => settings().describe(),
         mutate: (ns, ops, expectedRevision) => settings().mutate(ns, ops, expectedRevision),
+        describeCredentials: (refs) => credentialService().describe(refs),
+        setCredential: (ref, value) => credentialService().set(ref, value),
         watch: (signal) => mcpManager().watch(signal),
         restart: (name) => mcpManager().restart(name),
         probe: (name, signal) => mcpManager().probe(name, signal),
@@ -1914,7 +2183,7 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
     return {
       // The Remote sub-services must be declared here: Cordis refuses a property
       // access on `ctx.remote` for a namespace this plugin did not inject.
-      inject: ['slots', 'locale', 'remote', 'remote.settings', 'remote.mcpManager'],
+      inject: ['slots', 'locale', 'remote', 'remote.settings', 'remote.mcpManager', 'remote.credentials'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'mcp-console: dictionaries')
         const api = createApi(ctx)
