@@ -2,6 +2,8 @@
 
 An MCP server console for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
+English | [中文](README.zh.md)
+
 ![The MCP console page: a search field above a list of MCP server cards](docs/preview.svg)
 
 It opens in two places over one surface: a **hub icon in the left sidebar** that shows the console as a full page, and an **MCP tab on the Plugins page** that shows the same content inside the page's own scroll container. Both read and write through the same Host Remotes, so the two views never disagree.
