@@ -1,7 +1,7 @@
-url: https://github.com/<owner>/<repo>
-name: <owner>/<repo>
+url: https://github.com/1363641973-creator/dsh-mcp-console
+name: 1363641973-creator/dsh-mcp-console
 category: tools
-icon: https://raw.githubusercontent.com/<owner>/<repo>/main/assets/icon-180.png
+icon: https://raw.githubusercontent.com/1363641973-creator/dsh-mcp-console/main/assets/icon-180.png
 description:
   en: Manages MCP servers from a sidebar page and a Plugins tab, with live status, add, enable, disable, restart, probe, and remove.
   zh: 在侧边栏页面和插件页标签里管理 MCP 服务器，支持实时状态、添加、启用、停用、重启、测试与删除。

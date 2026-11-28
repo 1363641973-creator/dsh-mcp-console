@@ -9,10 +9,10 @@ It opens in two places over one surface: a **hub icon in the left sidebar** that
 ## Install
 
 ```sh
-# from a Git checkout
-dsh plugin add https://github.com/<owner>/mcp-console
+# from the repository
+dsh plugin add https://github.com/1363641973-creator/dsh-mcp-console
 
-# or from a local directory
+# or from a local checkout
 dsh plugin add /absolute/path/to/mcp-console
 ```
 

@@ -1,8 +1,17 @@
 {
   "name": "@local/dsh-mcp-console",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
+  "description": "MCP console for the dsh web client: a sidebar page and a Plugins tab that list, add, edit, enable, disable, restart, probe, and remove MCP servers.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1363641973-creator/dsh-mcp-console.git"
+  },
+  "homepage": "https://github.com/1363641973-creator/dsh-mcp-console#readme",
+  "bugs": {
+    "url": "https://github.com/1363641973-creator/dsh-mcp-console/issues"
+  },
   "description": "MCP console for the dsh web client: a sidebar page and a Plugins tab that list, add, edit, enable, disable, restart, probe, and remove MCP servers.",
   "keywords": [
     "dsh-plugin",

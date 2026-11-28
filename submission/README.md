@@ -1,49 +1,47 @@
 # Submitting this plugin to awesome-dsh-plugin
 
-Everything the [contributing guide](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md) asks for, minus the parts that need your GitHub account.
+The repository is live: **https://github.com/1363641973-creator/dsh-mcp-console**
 
 ## What is already done
 
 | Requirement | State |
 |---|---|
+| Public repository | ✅ `1363641973-creator/dsh-mcp-console`, pushed to `main` |
 | `dsh.bundle` in `package.json` | ✅ `dsh.bundle.patch` → `cordis.patch.yml` |
 | `cordis.patch.yml` next to it | ✅ inserts the `mcp-console` row |
 | Real, working code | ✅ installed and running in a Desktop profile |
 | No build step | ✅ plain ES modules, so `dsh plugin add` needs no build approval |
 | `@deepseek-ai/*` as peer dependencies | ✅ none: the bundle has no dependencies |
 | Raster icon on GitHub hosting | ✅ `assets/icon-180.png` (180×180 PNG, transparent) |
-| Entry file | ✅ [`entry.yml`](entry.yml) — fill in the placeholders |
-| Local pre-check | ✅ `node scripts/check-entry.mjs <entry file>` |
+| `dsh-plugin` topic | ✅ set on the repository |
+| Entry file | ✅ [`1363641973-creator__dsh-mcp-console.yml`](1363641973-creator__dsh-mcp-console.yml) |
+| Local pre-check | ✅ `node scripts/check-entry.mjs submission/1363641973-creator__dsh-mcp-console.yml` |
 
-## What you still have to do
+## What is left
 
-1. **Create the repository** and push this directory as its root (public).
-   ```sh
-   cd mcp-console
-   git init -b main
-   git add -A
-   git commit -m "MCP console: manage MCP servers from a sidebar page and a Plugins tab"
-   git remote add origin https://github.com/<owner>/<repo>.git
-   git push -u origin main
+1. **Wait until the repository is one day old.** It was created on 2026-11-28, and CI enforces
+   the bar. Nothing is held against a resubmission, so filing a day later costs nothing.
+2. **Open one PR** against `awesome-dsh-plugin` that adds exactly one file:
+
    ```
-2. **Add the `dsh-plugin` topic** to the repository (About → Topics).
-3. **Wait one day** — the repo must be at least a day old; CI checks it.
-4. **Fill in the entry**: replace `<owner>` and `<repo>` in [`entry.yml`](entry.yml), also in the `icon:` URL (and use your default branch if it is not `main`).
-5. **Rename it to the slug the guide requires** — `data/plugins/<owner>__<repo>.yml` — and run the checker:
-   ```sh
-   node scripts/check-entry.mjs data/plugins/<owner>__<repo>.yml
+   data/plugins/1363641973-creator__dsh-mcp-console.yml
    ```
-6. **Open one PR** against `awesome-dsh-plugin` that adds that single file. Nothing else: the READMEs are generated, and editing them by hand is what the guide asks you not to do.
 
-## Before you open it
+   The content is the entry file in this directory, verbatim. Do not edit either README there —
+   they are generated from `data/plugins/*.yml`.
 
-- If you capture screenshots (1–8 PNG/JPEG/WebP), put them in `assets/` and declare them next to `package.json`:
+## Optional, before filing
+
+- **Screenshots** (1–8 PNG/JPEG/WebP): drop them in `assets/`, then add a `screenshots.json`
+  next to `package.json` listing their paths:
+
   ```json
   ["assets/screenshot-1.png", "assets/screenshot-2.png"]
   ```
-  in a file called `screenshots.json`. Without it the storefront extracts images from this README.
-- Publishing to npm is optional and does not change listing. If you do, the published package's `repository` field must point back at this repository.
-- A prebuilt tarball on a GitHub Release is optional too; without one, users install from source, which works here because there is nothing to build.
+
+  Without it the storefront extracts images from the repository README.
+- **npm**: nothing in the listing depends on it. If you publish, the published package's
+  `repository` field must point back at this repository, and drop `"private": true` first.
 
 ## What the gate checks, in order
 
@@ -52,10 +50,15 @@ Everything the [contributing guide](https://github.com/awesome-dsh-plugin/awesom
 3. Repository age ≥ 1 day.
 4. `awesome-lint` and the site build: locale parity, separators, dates, screenshots.
 
-A red X on `READMEs match data/plugins` is usually a stale snapshot from a later merge; the maintainer regenerates it. `awesome-lint` and the stale-fork guard are yours to fix.
+A red X on `READMEs match data/plugins` is usually a stale snapshot from a later merge; the
+maintainer regenerates it. `awesome-lint` and the stale-fork guard are ours to fix.
 
 ## What a human reads
 
-The description is treated as a claim and checked against the code. Ours says: sidebar page and Plugins tab, live status, add, enable, disable, restart, probe, remove — each of those exists in [`client.js`](../client.js). Keep it that way if you edit the line; do not add numbers or features that are not there.
+The description is treated as a claim and checked against the code. Ours says: sidebar page and
+Plugins tab, live status, add, enable, disable, restart, probe, remove — each of those exists in
+[`client.js`](../client.js). Keep it that way if the line is edited; do not add numbers or
+features that are not there.
 
-`category: tools` is the closest fit. Maintainers re-file categories freely, so a near miss is not a rejection.
+`category: tools` is the closest fit. Maintainers re-file categories freely, so a near miss is
+not a rejection.
