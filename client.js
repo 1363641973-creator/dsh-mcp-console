@@ -542,17 +542,54 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
 }
 .mc-switch[disabled] { opacity: 0.5; cursor: default; }
 
-.mc-form {
+/* ── the add/edit dialog: titled sheet over a dimmed backdrop ─────────────── */
+.mc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--dsw-alias-bg-mask-2, rgba(15, 17, 21, 0.4));
+}
+.mc-dialog {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+  width: min(600px, 100%);
+  max-height: min(82vh, 760px);
+  overflow: hidden;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-xl, 16px);
-  background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1));
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
 }
-.mc-formHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.mc-formTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.mc-dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 4px;
+}
+.mc-dialogTitle { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
+.mc-dialogBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 20px 16px;
+}
+.mc-dialogFoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+.mc-dialogActions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.mc-dialogFoot .mc-formError { flex: 1; min-width: 0; }
 .mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .mc-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .mc-fieldWide { grid-column: 1 / -1; }
@@ -575,7 +612,6 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
 }
-.mc-formFoot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .mc-formError { margin: 0; color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
 .mc-switchRow { display: flex; align-items: center; gap: 8px; }
 .mc-switchRow span { color: var(--dsw-alias-label-secondary); font-size: 13px; }
@@ -913,41 +949,110 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
       )
     }
 
-    /** The add/edit form, rendered inline at the top of the tab. */
+    /**
+     * The add/edit form as a modal dialog: a titled sheet over a dimmed
+     * backdrop, a scrollable field body, and a footer with the inline error on
+     * the left and the actions on the right.
+     */
     function ServerForm({ draft, t, onChange, onSubmit, onCancel }) {
       const nameRef = useRef(null)
+      const dialogRef = useRef(null)
       const initialRef = useRef(null)
+      const openerRef = useRef(null)
       const [escArmed, setEscArmed] = useState(false)
       if (initialRef.current === null) initialRef.current = fingerprint(draft)
       useEffect(() => {
+        openerRef.current = document.activeElement
         if (nameRef.current !== null) nameRef.current.focus()
+        return () => {
+          const opener = openerRef.current
+          if (opener !== null && opener !== undefined && typeof opener.focus === 'function') opener.focus()
+        }
       }, [])
       const set = (patch) => onChange({ ...draft, ...patch, error: null })
       const submit = (event) => {
         if (event) event.preventDefault()
         if (!draft.saving) onSubmit()
       }
-      const onKeyDown = (event) => {
-        if (event.key !== 'Escape') return
-        event.stopPropagation()
+      const requestClose = () => {
+        // The first Escape or backdrop click on a changed draft only warns; the
+        // second one discards it.
         if (fingerprint(draft) !== initialRef.current && !escArmed) {
           setEscArmed(true)
           return
         }
         onCancel()
       }
+      const onKeyDown = (event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          requestClose()
+          return
+        }
+        // Keep Tab inside the dialog: a modal that lets focus wander into the
+        // page behind it is not reachable by keyboard alone.
+        if (event.key !== 'Tab') return
+        const dialog = dialogRef.current
+        if (dialog === null) return
+        const candidates = Array.from(dialog.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'))
+          .filter(element => element.disabled !== true && element.offsetParent !== null)
+        if (candidates.length === 0) return
+        const first = candidates[0]
+        const last = candidates[candidates.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
       const isStdio = draft.transport === 'stdio'
       return h(
-        'form',
-        { className: 'mc-form', onSubmit: submit, onKeyDown },
+        'div',
+        {
+          className: 'mc-overlay',
+          // Only a click on the backdrop itself asks to close, and a changed
+          // draft is never thrown away by one stray click.
+          onMouseDown: (event) => { if (event.target === event.currentTarget) requestClose() },
+        },
         h(
-          'div',
-          { className: 'mc-formHead' },
-          h('h3', { className: 'mc-formTitle' }, draft.mode === 'edit' ? t('formEditTitle', { name: draft.originalName }) : t('formAddTitle')),
-        ),
-        h(
-          'div',
-          { className: 'mc-grid' },
+          'form',
+          {
+            className: 'mc-dialog',
+            ref: dialogRef,
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': 'mcp-console-dialog-title',
+            onSubmit: submit,
+            onKeyDown,
+          },
+          h(
+            'div',
+            { className: 'mc-dialogHead' },
+            h(
+              'h2',
+              { className: 'mc-dialogTitle', id: 'mcp-console-dialog-title' },
+              draft.mode === 'edit' ? t('formEditTitle', { name: draft.originalName }) : t('formAddTitle'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'mc-btn mc-btn-sm mc-btn-icon mc-btn-outline',
+                'aria-label': t('cancel'),
+                title: t('cancel'),
+                onClick: onCancel,
+              },
+              '✕',
+            ),
+          ),
+          h(
+            'div',
+            { className: 'mc-dialogBody' },
+            h(
+              'div',
+              { className: 'mc-grid' },
           h(
             Field,
             { label: t('fieldName'), hint: t('nameHint') },
@@ -1071,29 +1176,38 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
             )
             : null,
         ),
-        h(
-          'div',
-          { className: 'mc-switchRow' },
-          h('button', {
-            type: 'button',
-            className: 'mc-switch',
-            role: 'switch',
-            'aria-checked': draft.enabled,
-            'aria-label': t('fieldEnabled'),
-            onClick: () => set({ enabled: !draft.enabled }),
-          }),
-          h('span', null, t('fieldEnabled')),
-        ),
-        draft.error === null ? null : h('p', { className: 'mc-formError', role: 'alert' }, formatError(draft.error, t)),
-        escArmed ? h('p', { className: 'mc-hint', role: 'status' }, t('discardHint')) : null,
-        h(
-          'div',
-          { className: 'mc-formFoot' },
-          h('button', { type: 'button', className: 'mc-btn', onClick: onCancel }, t('cancel')),
+            h(
+              'div',
+              { className: 'mc-switchRow' },
+              h('button', {
+                type: 'button',
+                className: 'mc-switch',
+                role: 'switch',
+                'aria-checked': draft.enabled,
+                'aria-label': t('fieldEnabled'),
+                onClick: () => set({ enabled: !draft.enabled }),
+              }),
+              h('span', null, t('fieldEnabled')),
+            ),
+          ),
           h(
-            'button',
-            { type: 'submit', className: 'mc-btn mc-btn-primary', disabled: draft.saving },
-            draft.saving ? t('saving') : t('save'),
+            'div',
+            { className: 'mc-dialogFoot' },
+            draft.error !== null
+              ? h('p', { className: 'mc-formError', role: 'alert' }, formatError(draft.error, t))
+              : escArmed
+                ? h('p', { className: 'mc-formError', role: 'status' }, t('discardHint'))
+                : null,
+            h(
+              'div',
+              { className: 'mc-dialogActions' },
+              h('button', { type: 'button', className: 'mc-btn', onClick: onCancel }, t('cancel')),
+              h(
+                'button',
+                { type: 'submit', className: 'mc-btn mc-btn-primary', disabled: draft.saving },
+                draft.saving ? t('saving') : t('save'),
+              ),
+            ),
           ),
         ),
       )
@@ -1722,18 +1836,6 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
         { className: page ? 'mc-stack' : 'mc-root' },
         h('style', { key: 'mcp-console-styles' }, CSS),
         toolbar,
-        draft === null
-          ? null
-          : h(ServerForm, {
-            // A new seed (another preset or another row) is a new form: the key
-            // remounts it so the focus, the Escape guard, and the values reset.
-            key: `${draft.mode}:${draft.originalName === null ? 'new' : draft.originalName}`,
-            draft,
-            t,
-            onChange: setDraft,
-            onSubmit: () => { void submitDraft() },
-            onCancel: () => setDraft(null),
-          }),
         notice === null
           ? null
           : h(
@@ -1744,29 +1846,46 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
         body,
       )
 
+      // The dialog is a sibling of the page so it is never clipped by the content's
+// scroll container. A new seed (another preset or another row) is a new form:
+// the key remounts it so the focus, the Escape guard, and the values reset.
+      const dialog = draft === null
+        ? null
+        : h(ServerForm, {
+          key: `${draft.mode}:${draft.originalName === null ? 'new' : draft.originalName}`,
+          draft,
+          t,
+          onChange: setDraft,
+          onSubmit: () => { void submitDraft() },
+          onCancel: () => setDraft(null),
+        })
+
       // The same console serves two entry points: the Plugins page tab gets the
       // content in the page's own scroll container, while the sidebar panel owns
       // the whole central column and therefore draws the page frame itself.
-      if (!page) return content
-      return h(
-        'div',
-        { className: 'mc-page' },
-        h(
+      const rendered = page
+        ? h(
           'div',
-          { className: 'mc-pageScroll' },
+          { className: 'mc-page' },
           h(
             'div',
-            { className: 'mc-pageContent' },
+            { className: 'mc-pageScroll' },
             h(
               'div',
-              { className: 'mc-pageHeading' },
-              h('h1', { className: 'mc-pageTitle' }, t('panel')),
+              { className: 'mc-pageContent' },
+              h(
+                'div',
+                { className: 'mc-pageHeading' },
+                h('h1', { className: 'mc-pageTitle' }, t('panel')),
+              ),
+              h('p', { className: 'mc-pageIntro' }, t('pageIntro')),
+              content,
             ),
-            h('p', { className: 'mc-pageIntro' }, t('pageIntro')),
-            content,
           ),
-        ),
-      )
+        )
+        : content
+
+      return dialog === null ? rendered : h(React.Fragment, null, rendered, dialog)
     }
 
     // ── plugin ──────────────────────────────────────────────────────────────
