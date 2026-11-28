@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MCP console",
+    "description": "Adds an MCP console to the left sidebar, and the same console as an MCP tab on the Plugins page. It lists every server the MCP manager governs with its live status and its command or address. Add a server by hand — a local command or a remote address — or start from the built-in directory, then edit it, switch it on or off, restart it, probe it without disturbing the running instance, and remove it after confirming. Entries are written to the settings of the mcp-manager row, so they behave exactly like hand-written configuration, and every value may reference a credential as ${credential:NAME}. Scope: only servers that manager governs — instances mounted by an agent preset or a static row stay invisible here, servers registered by other plugins are read-only, a server inherited from a lower composition layer is restored rather than removed, and a server that needs OAuth surfaces as an ordinary connection failure.",
+    "detail": "docs/DETAIL.md"
+  }
+}

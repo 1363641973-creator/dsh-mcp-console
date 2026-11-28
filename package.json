@@ -1,0 +1,49 @@
+{
+  "name": "@local/dsh-mcp-console",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP console for the dsh web client: a sidebar page and a Plugins tab that list, add, edit, enable, disable, restart, probe, and remove MCP servers.",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "mcp",
+    "model-context-protocol"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "assets",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check:syntax": "node --check client.js && node --check index.js",
+    "check:entry": "node scripts/check-entry.mjs submission/entry.yml",
+    "test": "npm run check:syntax"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

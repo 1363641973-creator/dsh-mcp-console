@@ -1,0 +1,1 @@
+![The MCP console page: a search field above a list of MCP server cards, each with a coloured icon, a name, a local or remote tag, a status line, and its own switch and actions](preview.svg)

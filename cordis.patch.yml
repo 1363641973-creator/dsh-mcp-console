@@ -1,0 +1,7 @@
+# MCP console bundle: one row whose Host half is empty and whose browser half
+# contributes the MCP tab of the Plugins page. Settings are not touched here:
+# the tab reads and writes the shipped `mcp-manager` row through the existing
+# `settings` and `mcpManager` Remotes.
+- insert:
+    - id: mcp-console
+      name: '@local/dsh-mcp-console'
