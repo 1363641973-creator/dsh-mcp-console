@@ -125,7 +125,7 @@ window.__ModuleLoader__.load({
       catSequentialTitle: '顺序思考',
       catSequentialDesc: '把复杂的推理拆成可回看的步骤，减少一次跳到结论的错误。',
       catGithubTitle: 'GitHub',
-      catGithubDesc: '浏览仓库、议题与合并请求。需要先在凭据里写入 GITHUB_TOKEN。',
+      catGithubDesc: '浏览仓库、议题与合并请求。需要 GitHub Personal Access Token（repo 或 public_repo 权限），存进凭据 GITHUB_PERSONAL_ACCESS_TOKEN。',
     }
 
     const EN = {
@@ -223,7 +223,7 @@ window.__ModuleLoader__.load({
       catSequentialTitle: 'Sequential thinking',
       catSequentialDesc: 'Break a hard reasoning task into reviewable steps instead of jumping to a conclusion.',
       catGithubTitle: 'GitHub',
-      catGithubDesc: 'Browse repositories, issues, and pull requests. Needs GITHUB_TOKEN in the credentials store.',
+      catGithubDesc: 'Browse repositories, issues, and pull requests. Needs a GitHub personal access token (repo or public_repo scope) stored as the credential GITHUB_PERSONAL_ACCESS_TOKEN.',
     }
 
     // ── catalog ─────────────────────────────────────────────────────────────
@@ -279,7 +279,8 @@ window.__ModuleLoader__.load({
           transport: 'stdio',
           command: 'npx',
           args: ['-y', '@modelcontextprotocol/server-github'],
-          env: { GITHUB_TOKEN: '${credential:GITHUB_TOKEN}' },
+          // This server reads GITHUB_PERSONAL_ACCESS_TOKEN, not GITHUB_TOKEN.
+          env: { GITHUB_PERSONAL_ACCESS_TOKEN: '${credential:GITHUB_PERSONAL_ACCESS_TOKEN}' },
         },
       },
     ]
@@ -1049,7 +1050,7 @@ body[data-ds-dark-theme] .mc-btn-primary:hover:not([disabled]) { background: var
                 value: draft.envText,
                 spellCheck: false,
                 rows: 2,
-                placeholder: 'GITHUB_TOKEN=${credential:GITHUB_TOKEN}',
+                placeholder: 'GITHUB_PERSONAL_ACCESS_TOKEN=${credential:GITHUB_PERSONAL_ACCESS_TOKEN}',
                 'aria-label': t('fieldEnv'),
                 onChange: (event) => set({ envText: event.target.value }),
               }),
